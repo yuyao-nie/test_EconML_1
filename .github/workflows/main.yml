@@ -1,0 +1,78 @@
+name: Build EconML Package
+
+on:
+  workflow_dispatch:  # 手动触发
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04  # 使用Linux环境
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Python 3.7
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.7'
+    
+    - name: Install EconML
+      run: |
+        echo "开始安装 EconML 0.8.1..."
+        python --version
+        pip --version
+        
+        # 创建安装目录
+        mkdir econml_libs
+        
+        # 安装到指定目录
+        pip install econml==0.8.1 -t econml_libs/
+        
+        echo "安装完成！"
+        ls -la econml_libs/
+    
+    - name: Clean unnecessary files
+      run: |
+        echo "清理不必要的文件..."
+        cd econml_libs
+        
+        # 删除测试文件
+        find . -type d -name "tests" -exec rm -rf {} + 2>/dev/null || true
+        find . -type d -name "test" -exec rm -rf {} + 2>/dev/null || true
+        
+        # 删除缓存
+        find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+        find . -type f -name "*.pyc" -delete 2>/dev/null || true
+        find . -type f -name "*.pyo" -delete 2>/dev/null || true
+        
+        echo "清理完成！"
+        du -sh .
+    
+    - name: Test import
+      run: |
+        echo "测试导入..."
+        cd econml_libs
+        python -c "
+import sys
+sys.path.insert(0, '.')
+from econml.dml import CausalForestDML
+import econml
+print('✓ EconML 版本:', econml.__version__)
+print('✓ 导入测试成功！')
+"
+    
+    - name: Create zip package
+      run: |
+        echo "打包中..."
+        cd econml_libs
+        zip -r -q ../econml_0.8.1_py37_linux.zip .
+        cd ..
+        ls -lh econml_0.8.1_py37_linux.zip
+        echo "打包完成！"
+    
+    - name: Upload package
+      uses: actions/upload-artifact@v3
+      with:
+        name: econml-package
+        path: econml_0.8.1_py37_linux.zip
+        retention-days: 30  # 保留30天
